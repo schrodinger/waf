@@ -10,10 +10,8 @@ out = 'build'
 from waflib import Utils
 from waflib.Tools import c_preproc
 from waflib.Tools.c_preproc import NUM, OP, IDENT
-from waflib.extras import swig
 
 from waflib.Logs import pprint
-import os
 
 def configure(conf):
 	pass
@@ -29,53 +27,6 @@ def build(bld):
 		if bld.failure:
 			bld.fatal('One or several test failed, check the outputs above')
 	bld.add_post_fun(stop_status)
-
-	# Package directories can live outside the source and build trees.
-	paths = [bld.path.make_node(name) for name in
-		('suite-source', 'suite-build', 'pixi', 'pixi-sibling')]
-	keys = ('SCHRODINGER_SRC', 'SCHRODINGER', 'SCHRODINGER_LIB')
-	previous = {key: os.environ.get(key) for key in keys}
-	try:
-		for key, node in zip(keys, paths):
-			os.environ[key] = node.abspath()
-		selected = c_preproc.get_header_nodepaths(paths)
-		if selected != paths[:3]:
-			disp('RED', 'Incorrect include paths: %r' % selected)
-		legacy = c_preproc.get_non_pixi_header_nodepaths(paths)
-		if legacy != paths[:2]:
-			disp('RED', 'Incorrect recursive scanner paths: %r' % legacy)
-
-		package = bld.bldnode.make_node('package')
-		package.mkdir()
-		os.environ['SCHRODINGER'] = bld.bldnode.abspath()
-		os.environ['SCHRODINGER_SRC'] = bld.path.abspath()
-		os.environ['SCHRODINGER_LIB'] = package.abspath()
-		class Stub(object):
-			pass
-		task = Stub()
-		task.generator = Stub()
-		task.generator.includes_nodes = [package]
-		task.env = bld.env
-		for source_name, outer_name, nested_name, directive, scan in (
-			('sample.c', 'outer.h', 'nested.h', '#include', c_preproc.scan),
-			('sample.i', 'outer.i', 'nested.i', '%include', swig.swig.scan),
-		):
-			source = bld.bldnode.make_node(source_name)
-			outer = package.make_node(outer_name)
-			nested = package.make_node(nested_name)
-			source.write('%s "%s"\n' % (directive, outer_name))
-			outer.write('%s "%s"\n' % (directive, nested_name))
-			nested.write('')
-			task.inputs = [source]
-			dependencies, _ = scan(task)
-			if nested in dependencies:
-				disp('RED', 'Scanner followed a package include: %s' % nested)
-	finally:
-		for key, value in previous.items():
-			if value is None:
-				os.environ.pop(key, None)
-			else:
-				os.environ[key] = value
 
 	defs = {
 		'm1'   : "m1 9 + 9",

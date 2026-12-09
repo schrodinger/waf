@@ -1081,7 +1081,7 @@ def scan(task):
 	except AttributeError:
 		raise Errors.WafError('%r is missing a feature such as "c", "cxx" or "includes": ' % task.generator)
 
-	nodepaths = get_scannable_header_nodepaths(incn)
+	nodepaths= get_header_nodepaths(incn)
 
 	tmp = c_parser(nodepaths)
 	tmp.start(task.inputs[0], task.env)
@@ -1094,35 +1094,14 @@ def get_header_nodepaths(includes):
 	# $SCHRODINGER/$MMSHARE/include directory, and a build node might be
 	# $SCHRODINGER/$MMSHARE/canvaslibs
 	#
-	# Include package headers even when the package environment is outside the
-	# build directory. Callers may choose to treat those headers as leaves.
+	# Package Factory installs third-party libraries under $SCHRODINGER.
 
-	roots = [os.path.normcase(os.path.abspath(os.environ[key])) for key in
-		('SCHRODINGER', 'SCHRODINGER_SRC', 'SCHRODINGER_LIB')]
+	schrodinger = os.path.abspath(os.environ['SCHRODINGER'])
+	schrodinger_src = os.path.abspath(os.environ['SCHRODINGER_SRC'])
 
 	def _is_selected_inc_path(inc_path):
-		inc_path = os.path.normcase(os.path.abspath(inc_path.abspath()))
-		return any(inc_path == root or inc_path.startswith(root.rstrip(os.sep) + os.sep)
-			for root in roots)
+		inc_path = os.path.abspath(inc_path.abspath())
+		return inc_path.startswith((schrodinger, schrodinger_src))
 
 	nodepaths=[x for x in includes if _is_selected_inc_path(x)]
 	return nodepaths
-
-def get_non_pixi_header_nodepaths(includes):
-	"""Keep recursive legacy scanners out of the package environment."""
-	library = os.path.normcase(os.path.abspath(os.environ['SCHRODINGER_LIB']))
-	prefix = library.rstrip(os.sep) + os.sep
-	selected = []
-	for node in get_header_nodepaths(includes):
-		path = os.path.normcase(os.path.abspath(node.abspath()))
-		if path != library and not path.startswith(prefix):
-			selected.append(node)
-	return selected
-
-# Build integrations may enable package-aware scanning by overriding these
-# hooks. The defaults preserve the legacy recursive scanners' behavior.
-get_scannable_header_nodepaths = get_non_pixi_header_nodepaths
-
-def package_dependency(node):
-	"""Return a leaf dependency for a package node, if supported."""
-	return None
