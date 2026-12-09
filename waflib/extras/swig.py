@@ -82,7 +82,7 @@ class swig(Task.Task):
 			# find .i files and project headers
 			names = re_2.findall(code)
 			for n in names:
-				for d in c_preproc.get_header_nodepaths(self.generator.includes_nodes+[node.parent]):
+				for d in c_preproc.get_non_pixi_header_nodepaths(self.generator.includes_nodes+[node.parent]):
 					u = d.find_resource(n)
 					if u:
 						to_see.append(u)

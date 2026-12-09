@@ -1081,7 +1081,8 @@ def scan(task):
 	except AttributeError:
 		raise Errors.WafError('%r is missing a feature such as "c", "cxx" or "includes": ' % task.generator)
 
-	nodepaths= get_header_nodepaths(incn)
+	# Other scanners use this entry point without package-aware signatures.
+	nodepaths = get_non_pixi_header_nodepaths(incn)
 
 	tmp = c_parser(nodepaths)
 	tmp.start(task.inputs[0], task.env)
@@ -1094,16 +1095,27 @@ def get_header_nodepaths(includes):
 	# $SCHRODINGER/$MMSHARE/include directory, and a build node might be
 	# $SCHRODINGER/$MMSHARE/canvaslibs
 	#
-	# NOTE: After enabling Package Factory builds, all thirdparty libs will be
-	# located in the $SCHRODINGER directory, so we should explicitly exclude them
+	# Include package headers even when the package environment is outside the
+	# build directory. Callers may choose to treat those headers as leaves.
 
-	schrodinger = os.path.abspath(os.environ['SCHRODINGER'])
-	schrodinger_src = os.path.abspath(os.environ['SCHRODINGER_SRC'])
-	schrodinger_lib = os.path.abspath(os.environ['SCHRODINGER_LIB']) # PF directory
+	roots = [os.path.normcase(os.path.abspath(os.environ[key])) for key in
+		('SCHRODINGER', 'SCHRODINGER_SRC', 'SCHRODINGER_LIB')]
 
 	def _is_selected_inc_path(inc_path):
-		inc_path = os.path.abspath(inc_path.abspath())
-		return inc_path.startswith((schrodinger, schrodinger_src)) and not inc_path.startswith(schrodinger_lib)
+		inc_path = os.path.normcase(os.path.abspath(inc_path.abspath()))
+		return any(inc_path == root or inc_path.startswith(root.rstrip(os.sep) + os.sep)
+			for root in roots)
 
 	nodepaths=[x for x in includes if _is_selected_inc_path(x)]
 	return nodepaths
+
+def get_non_pixi_header_nodepaths(includes):
+	"""Keep recursive legacy scanners out of the package environment."""
+	library = os.path.normcase(os.path.abspath(os.environ['SCHRODINGER_LIB']))
+	prefix = library.rstrip(os.sep) + os.sep
+	selected = []
+	for node in get_header_nodepaths(includes):
+		path = os.path.normcase(os.path.abspath(node.abspath()))
+		if path != library and not path.startswith(prefix):
+			selected.append(node)
+	return selected
