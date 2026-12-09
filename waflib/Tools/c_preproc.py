@@ -1094,16 +1094,14 @@ def get_header_nodepaths(includes):
 	# $SCHRODINGER/$MMSHARE/include directory, and a build node might be
 	# $SCHRODINGER/$MMSHARE/canvaslibs
 	#
-	# NOTE: After enabling Package Factory builds, all thirdparty libs will be
-	# located in the $SCHRODINGER directory, so we should explicitly exclude them
+	# Package Factory installs third-party libraries under $SCHRODINGER.
 
 	schrodinger = os.path.abspath(os.environ['SCHRODINGER'])
 	schrodinger_src = os.path.abspath(os.environ['SCHRODINGER_SRC'])
-	schrodinger_lib = os.path.abspath(os.environ['SCHRODINGER_LIB']) # PF directory
 
 	def _is_selected_inc_path(inc_path):
 		inc_path = os.path.abspath(inc_path.abspath())
-		return inc_path.startswith((schrodinger, schrodinger_src)) and not inc_path.startswith(schrodinger_lib)
+		return inc_path.startswith((schrodinger, schrodinger_src))
 
 	nodepaths=[x for x in includes if _is_selected_inc_path(x)]
 	return nodepaths
