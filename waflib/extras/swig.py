@@ -72,6 +72,11 @@ class swig(Task.Task):
 			if node in seen:
 				continue
 			seen.append(node)
+			package_node = c_preproc.package_dependency(node)
+			if package_node is not None:
+				if package_node not in lst_src:
+					lst_src.append(package_node)
+				continue
 			lst_src.append(node)
 
 			# read the file
@@ -82,7 +87,7 @@ class swig(Task.Task):
 			# find .i files and project headers
 			names = re_2.findall(code)
 			for n in names:
-				for d in c_preproc.get_non_pixi_header_nodepaths(self.generator.includes_nodes+[node.parent]):
+				for d in c_preproc.get_scannable_header_nodepaths(self.generator.includes_nodes+[node.parent]):
 					u = d.find_resource(n)
 					if u:
 						to_see.append(u)

@@ -1081,8 +1081,7 @@ def scan(task):
 	except AttributeError:
 		raise Errors.WafError('%r is missing a feature such as "c", "cxx" or "includes": ' % task.generator)
 
-	# Other scanners use this entry point without package-aware signatures.
-	nodepaths = get_non_pixi_header_nodepaths(incn)
+	nodepaths = get_scannable_header_nodepaths(incn)
 
 	tmp = c_parser(nodepaths)
 	tmp.start(task.inputs[0], task.env)
@@ -1119,3 +1118,11 @@ def get_non_pixi_header_nodepaths(includes):
 		if path != library and not path.startswith(prefix):
 			selected.append(node)
 	return selected
+
+# Build integrations may enable package-aware scanning by overriding these
+# hooks. The defaults preserve the legacy recursive scanners' behavior.
+get_scannable_header_nodepaths = get_non_pixi_header_nodepaths
+
+def package_dependency(node):
+	"""Return a leaf dependency for a package node, if supported."""
+	return None
